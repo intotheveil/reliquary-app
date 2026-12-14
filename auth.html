@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reliquary · Sign-in</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0a0c;
+         color: #d9cfb8; font: 17px/1.5 Georgia, "EB Garamond", serif; }
+  main { max-width: 30rem; padding: 2rem 1.25rem; text-align: center; }
+  h1 { color: #e3c36f; font: 600 2.2rem/1.2 Cinzel, Georgia, serif; letter-spacing: .1em; margin: 0 0 1rem; }
+  .rule { height: 1px; background: #b89b61; margin: 0 auto 1.5rem; width: 60%; }
+  #state { color: #e3c36f; font-size: 1.2rem; }
+  small { color: #8a8070; display: block; margin-top: 1.5rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>RELIQUARY</h1>
+  <div class="rule"></div>
+  <p id="state">Joining the Litany...</p>
+  <p id="detail"></p>
+  <small>Dreams of Gaming account. You can close this tab.</small>
+</main>
+<script>
+// The Android app opens Google sign-in in the browser with redirect_to = this page ?pair=<random id>. Supabase
+// returns the session in the URL fragment; it goes to the auth-handoff edge function under that pair and the app
+// collects it. The fragment is wiped from the address bar first. Lifted from ICCAID web/auth.html.
+(function () {
+  var FN = "https://owyqsibwmhzahffqeyue.supabase.co/functions/v1/auth-handoff";
+  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im93eXFzaWJ3bWh6YWhmZnFleXVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDkwNDEsImV4cCI6MjExMTk4NTA0MX0.Q-WBUZEjZ7J6eeHapPcUymfDzG_hBc3LfokWwBH5tR0";
+  var state = document.getElementById("state");
+  var detail = document.getElementById("detail");
+  var hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var pair = new URLSearchParams(location.search).get("pair") || "";
+  history.replaceState(null, "", location.pathname);
+  function say(a, b) { state.textContent = a; detail.textContent = b || ""; }
+  if (hash.get("error")) {
+    say("Sign-in was not completed.", (hash.get("error_description") || hash.get("error")).replace(/\+/g, " "));
+    return;
+  }
+  if (!/^[0-9a-f]{32,64}$/.test(pair) || !hash.get("access_token") || !hash.get("refresh_token")) {
+    say("Nothing to do here.", "Start signing in from the Reliquary app.");
+    return;
+  }
+  fetch(FN, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "apikey": KEY },
+    body: JSON.stringify({ pair: pair, access_token: hash.get("access_token"), refresh_token: hash.get("refresh_token") })
+  }).then(function (r) {
+    if (r.status === 204) say("Signed in.", "Go back to Reliquary. It will notice within a few seconds.");
+    else say("The sign-in was refused (" + r.status + ").", "Try again from the app.");
+  }).catch(function () { say("Could not reach the account service.", "Check the connection and try again from the app."); });
+})();
+</script>
+</body>
+</html>
